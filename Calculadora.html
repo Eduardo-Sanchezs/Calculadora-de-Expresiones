@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Calculadora</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #111827;
+            --muted: #94a3b8;
+            --accent: #22d3ee;
+            --text: #e5e7eb;
+            --ok: #22c55e;
+            --err: #ef4444
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter, system-ui, Segoe UI, Roboto, Arial, sans-serif;
+            background: linear-gradient(180deg, #0b1220, #0f172a);
+            color: var(--text);
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px
+        }
+
+        .app {
+            width: min(980px, 100%);
+            display: grid;
+            gap: 16px
+        }
+
+        .title {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: .2px;
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .title span {
+            display: inline-block;
+            padding: .2rem .6rem;
+            background: #0ea5e9;
+            color: #001018;
+            border-radius: 999px;
+            font-size: 14px
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px
+        }
+
+        @media (min-width:840px) {
+            .grid {
+                grid-template-columns: 1.1fr .9fr
+            }
+        }
+
+        .card {
+            background: rgba(17, 24, 39, .8);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, .25)
+        }
+
+        .label {
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            color: var(--muted);
+            margin-bottom: 8px
+        }
+
+        textarea,
+        input {
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, .12);
+            background: #0b1220;
+            color: var(--text);
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 15px;
+            outline: none
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+
+        .btn {
+            appearance: none;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #06b6d4, #22d3ee);
+            color: #001018;
+            font-weight: 700;
+            padding: 12px 16px;
+            cursor: pointer
+        }
+
+        .btn.secondary {
+            background: transparent;
+            border: 1px dashed rgba(255, 255, 255, .18);
+            color: var(--text)
+        }
+
+        .output {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+            background: #0b1220;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-word
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: var(--muted)
+        }
+
+        .pill {
+            display: inline-block;
+            padding: .2rem .5rem;
+            border-radius: 999px;
+            background: rgba(34, 197, 94, .16);
+            color: #86efac;
+            border: 1px solid rgba(34, 197, 94, .35);
+            font-size: 12px
+        }
+
+        .err {
+            color: #fecaca
+        }
+
+        .muted {
+            color: var(--muted)
+        }
+
+        .tiny {
+            font-size: 12px
+        }
+
+        .footer {
+            opacity: .8
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <div class="title">Calculadora <span>+-/* DIV MOD</span></div>
+        <div class="grid">
+            <section class="card">
+                <div class="label">Declaraciones de variables</div>
+                <textarea id="vars" spellcheck="false"></textarea>
+                <div class="row" style="margin-top:10px">
+                    <button class="btn secondary" id="clearVars">Limpiar</button>
+                    <span class="badge" id="varsStatus">Sin analizar</span>
+                </div>
+            </section>
+            <section class="card">
+                <div class="label">Expresión</div>
+                <input id="expr" />
+                <div class="row" style="margin-top:10px">
+                    <button class="btn" id="evaluate">Evaluar</button>
+                </div>
+                <div style="margin-top:12px" class="tiny muted">Operadores soportados: +, -, *, /, ^, DIV, MOD y
+                    paréntesis.
+                </div>
+            </section>
+        </div>
+
+        <section class="card">
+            <div class="label">Resultado</div>
+            <div class="output" id="result">—</div>
+        </section>
+
+    </div>
+
+    <script>
+        //Autor: Eduardo Sánchez
+
+        // ===== Utilidades de parsing =====
+        // Verifica si un carácter es una letra o guion bajo
+        const isLetter = ch => /[A-Za-z_]/.test(ch)
+        // Verifica si un carácter es un dígito
+        const isDigit = ch => /[0-9]/.test(ch)
+
+        // Convierte una expresión en una lista de tokens (números, variables, operadores, paréntesis)
+        function tokenizeExpression(input) {
+            const tokens = []
+            let i = 0
+            while (i < input.length) {
+                const ch = input[i]
+                // Ignorar espacios
+                if (/\s/.test(ch)) { i++; continue }
+
+                // Detectar números (enteros y decimales)
+                if (isDigit(ch) || (ch === '.' && isDigit(input[i + 1]))) {
+                    let j = i; let dot = false
+                    while (j < input.length && (isDigit(input[j]) || (!dot && input[j] === '.'))) {
+                        if (input[j] === '.') dot = true
+                        j++
+                    }
+                    tokens.push({ type: 'num', value: parseFloat(input.slice(i, j)) })
+                    i = j; continue
+                }
+
+                // Detectar identificadores (variables o palabras reservadas como DIV, MOD)
+                if (isLetter(ch)) {
+                    let j = i
+                    while (j < input.length && (isLetter(input[j]) || isDigit(input[j]))) { j++ }
+                    const word = input.slice(i, j).toUpperCase()
+                    if (word === 'DIV' || word === 'MOD') {
+                        tokens.push({ type: 'op', value: word })
+                    } else {
+                        tokens.push({ type: 'id', value: input.slice(i, j) })
+                    }
+                    i = j; continue
+                }
+
+                // Detectar operadores aritméticos y paréntesis
+                const ops = '+-*/^()'
+                if (ops.includes(ch)) {
+                    if (ch === '(' || ch === ')') tokens.push({ type: 'paren', value: ch })
+                    else tokens.push({ type: 'op', value: ch })
+                    i++; continue
+                }
+
+                // Si el carácter no es válido, lanzar error
+                throw new Error(`Carácter inesperado: "${ch}"`)
+            }
+            return tokens
+        }
+
+        // Precedencia de operadores (para pasar a notación polaca inversa)
+        const precedence = { '^': 4, '*': 3, '/': 3, 'DIV': 3, 'MOD': 3, '+': 2, '-': 2 }
+        const rightAssoc = { '^': true } // ^ es asociativo por la derecha
+
+        // Convierte la expresión a notación polaca inversa (RPN) usando el algoritmo Shunting Yard
+        function toRPN(tokens) {
+            const out = [], stack = []
+            for (const t of tokens) {
+                if (t.type === 'num' || t.type === 'id') {
+                    out.push(t) // números y variables van directo a la salida
+                }
+                else if (t.type === 'op') {
+                    // Manejo de precedencia y asociación de operadores
+                    while (stack.length) {
+                        const top = stack[stack.length - 1]
+                        if (top.type === 'op' && (
+                            (rightAssoc[t.value] && precedence[t.value] < precedence[top.value]) ||
+                            (!rightAssoc[t.value] && precedence[t.value] <= precedence[top.value])
+                        )) {
+                            out.push(stack.pop())
+                        } else break
+                    }
+                    stack.push(t)
+                }
+                else if (t.type === 'paren' && t.value === '(') {
+                    stack.push(t)
+                }
+                else if (t.type === 'paren' && t.value === ')') {
+                    // Sacar hasta encontrar el paréntesis de apertura
+                    while (stack.length && stack[stack.length - 1].type !== 'paren') out.push(stack.pop())
+                    if (!stack.length) throw new Error('Paréntesis desbalanceados')
+                    stack.pop()
+                }
+            }
+            // Vaciar la pila restante
+            while (stack.length) {
+                const t = stack.pop()
+                if (t.type === 'paren') throw new Error('Paréntesis desbalanceados')
+                out.push(t)
+            }
+            return out
+        }
+
+        // Evalúa una expresión en notación polaca inversa (RPN)
+        function evalRPN(rpn, env) {
+            const st = []
+            for (const t of rpn) {
+                if (t.type === 'num') {
+                    st.push(t.value)
+                }
+                else if (t.type === 'id') {
+                    // Reemplazar variables por su valor en el entorno
+                    if (!(t.value in env)) throw new Error(`Variable no definida: ${t.value}`)
+                    st.push(env[t.value])
+                }
+                else if (t.type === 'op') {
+                    // Aplicar el operador a los dos últimos valores de la pila
+                    if (st.length < 2) throw new Error('Expresión inválida')
+                    const b = st.pop(), a = st.pop()
+                    let v
+                    switch (t.value) {
+                        case '+': v = a + b; break
+                        case '-': v = a - b; break
+                        case '*': v = a * b; break
+                        case '/': v = a / b; break
+                        case 'DIV': v = Math.trunc(a / b); break
+                        case 'MOD': v = a % b; break
+                        case '^': v = Math.pow(a, b); break
+                        default: throw new Error('Operador desconocido')
+                    }
+                    st.push(v)
+                }
+            }
+            if (st.length !== 1) throw new Error('Expresión inválida')
+            return st[0]
+        }
+
+        // Parsea las asignaciones de variables escritas por el usuario (ej: a=3, b=5)
+        function parseAssignments(text) {
+            const env = {}
+            const pairs = text
+                .split(/[,;\n]/)      // separa por coma, punto y coma o salto de línea
+                .map(s => s.trim())   // elimina espacios
+                .filter(Boolean)      // ignora cadenas vacías
+            for (const p of pairs) {
+                // Validar formato nombre=valor
+                const m = p.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)$/)
+                if (!m) throw new Error(`Asignación inválida: "${p}". Usa formato nombre=valor`)
+                env[m[1]] = parseFloat(m[2])
+            }
+            return env
+        }
+
+        // ===== UI (interacción con la página) =====
+        const $ = sel => document.querySelector(sel)
+        const $vars = $('#vars'), $expr = $('#expr'), $res = $('#result'), $status = $('#varsStatus')
+
+        // Cambia el estado del análisis de variables
+        function setStatus(msg, ok = true) {
+            $status.textContent = msg
+            $status.style.borderColor = ok ? 'rgba(34,197,94,.35)' : 'rgba(239,68,68,.45)'
+            $status.style.color = ok ? '#86efac' : '#fecaca'
+        }
+
+        // Ejecuta una función atrapando errores
+        function safe(fn) {
+            try { return [fn(), null] } catch (err) { return [null, err] }
+        }
+
+        // Botón para limpiar variables
+        $('#clearVars').addEventListener('click', () => {
+            $vars.value = ''
+            setStatus('Sin analizar')
+            $res.textContent = '—'
+        })
+
+        // Analizar variables mientras el usuario escribe
+        $vars.addEventListener('input', () => {
+            if (!$vars.value.trim()) { setStatus('Sin analizar'); return }
+            const [env, err] = safe(() => parseAssignments($vars.value))
+            if (err) { setStatus(err.message, false) }
+            else { setStatus(`${Object.keys(env).length} variables listas ✓`, true) }
+        })
+
+        // Evaluar la expresión al presionar el botón
+        $('#evaluate').addEventListener('click', () => {
+            // 1. Procesar las variables
+            const [env, e1] = safe(() => parseAssignments($vars.value))
+            if (e1) { $res.innerHTML = `<span class="err">${e1.message}</span>`; return }
+
+            // 2. Tokenizar la expresión
+            const [tokens, e2] = safe(() => tokenizeExpression($expr.value))
+            if (e2) { $res.innerHTML = `<span class="err">${e2.message}</span>`; return }
+
+            // 3. Convertir a RPN
+            const [rpn, e3] = safe(() => toRPN(tokens))
+            if (e3) { $res.innerHTML = `<span class="err">${e3.message}</span>`; return }
+
+            // 4. Evaluar en base al entorno de variables
+            const [val, e4] = safe(() => evalRPN(rpn, env))
+            if (e4) { $res.innerHTML = `<span class="err">${e4.message}</span>`; return }
+
+            // Mostrar resultado
+            $res.innerHTML = `<span class="pill">Resultado</span>  ${val}`
+        })
+
+        // Precargar un ejemplo inicial
+        $vars.value = 'a = 3; b = 2; c = 1; d = 8; e = 4'
+        $expr.value = 'a * (b + c) + c * (d + e)'
+        setStatus('Ejemplo cargado ✓')
+    </script>
+
+</body>
+
+</html>
